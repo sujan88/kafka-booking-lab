@@ -5,15 +5,19 @@ import com.example.kafkalab.messaging.BookingEventProducer;
 import com.example.kafkalab.outbox.OutboxEvent;
 import com.example.kafkalab.outbox.OutboxRepository;
 
+import com.example.kafkalab.outbox.OutboxStatus;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.apache.kafka.clients.producer.RecordMetadata;
+import org.springframework.http.HttpStatus;
 import org.springframework.kafka.support.SendResult;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicLong;
@@ -45,6 +49,17 @@ public class BookingService {
 
         outbox.save(new OutboxEvent("booking-events", bookingId, toJson(event)));       // event row, SAME tx
         return event;
+    }
+
+    @Transactional(readOnly = true)
+    public BookingInfo retriveStatus(String bookingId, String guestId) {
+        Booking b = bookings.findByBookingIdAndGuestId(bookingId, guestId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Booking not found"));
+
+        OutboxStatus eventStatus =  outbox.findTopByMessageKeyOrderByIdDesc(bookingId)
+                .map(OutboxEvent::getStatus)
+                .orElse(null);
+        return new BookingInfo(b.getBookingId(),b.getGuestId(),b.getType(),eventStatus,b.getVersion());
     }
 
     private String toJson(BookingEvent event) {

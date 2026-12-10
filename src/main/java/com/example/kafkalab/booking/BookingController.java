@@ -37,6 +37,10 @@ public class BookingController {
               "version", event.version(), "status", "PENDING");   // Kafka is the relay's job now
 
   }
+    @GetMapping("/guests/{guestId}/bookings/{bookingId}")
+  public BookingInfo retrieveStatus(@PathVariable String bookingId,@PathVariable String guestId) {
+     return bookingService.retriveStatus(bookingId, guestId);
+  }
 
   /** POST /bookings/resend-last  →  sends the same event (same eventId) again: a duplicate */
   @PostMapping("/bookings/resend-last")
