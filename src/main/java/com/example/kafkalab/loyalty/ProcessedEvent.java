@@ -1,4 +1,4 @@
-package com.example.kafkalab;
+package com.example.kafkalab.loyalty;
 
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;

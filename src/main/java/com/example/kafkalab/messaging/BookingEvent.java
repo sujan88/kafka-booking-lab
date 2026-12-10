@@ -1,4 +1,4 @@
-package com.example.kafkalab;
+package com.example.kafkalab.messaging;
 
 import java.time.Instant;
 

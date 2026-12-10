@@ -1,4 +1,7 @@
-package com.example.kafkalab;
+package com.example.kafkalab.loyalty;
+
+import com.example.kafkalab.config.KafkaTopicConfig;
+import com.example.kafkalab.messaging.BookingEvent;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

@@ -11,6 +11,9 @@ spring:
       acks: all                       # wait for all in-sync replicas
       properties:
         enable.idempotence: true      # producer retries never create duplicates
+        delivery.timeout.ms: 15000     # give up after 15 sec  (default 2 minutes )
+        request.timeout.ms: 10000      # wait at most 10 s for each broker reply ( default 30 sec)
+        max.block.ms: 10000            # how long send() itself may block (no metadata, buffer full) (default 1 minute )
 
     consumer:
       auto-offset-reset: earliest     # a NEW group starts from the oldest message
@@ -19,8 +22,8 @@ spring:
       value-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
       properties:
         spring.deserializer.value.delegate.class: org.springframework.kafka.support.serializer.JsonDeserializer
-        spring.json.trusted.packages: com.example.kafkalab
-        spring.json.value.default.type: com.example.kafkalab.BookingEvent
+        spring.json.trusted.packages: com.example.kafkalab.messaging
+        spring.json.value.default.type: com.example.kafkalab.messaging.BookingEvent
         spring.json.use.type.headers: false
 
     listener:
@@ -28,6 +31,9 @@ spring:
 
   datasource:
     url: jdbc:h2:mem:lab;DB_CLOSE_DELAY=-1
+  h2:
+    console:
+      enabled: true          # http://localhost:8080/h2-console
   jpa:
     hibernate:
       ddl-auto: create-drop

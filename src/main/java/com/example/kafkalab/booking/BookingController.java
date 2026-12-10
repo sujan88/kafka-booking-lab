@@ -1,11 +1,12 @@
-package com.example.kafkalab;
+package com.example.kafkalab.booking;
 
-import java.time.Instant;
-import java.util.Map;
-import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicLong;
+import com.example.kafkalab.loyalty.PointsRepository;
+import com.example.kafkalab.messaging.BookingEvent;
+import com.example.kafkalab.messaging.BookingEventProducer;
+import com.example.kafkalab.pms.FakePmsClient;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.Map;
 
 @RestController
 public class BookingController {
@@ -13,24 +14,28 @@ public class BookingController {
   private final BookingEventProducer producer;
   private final FakePmsClient pms;
   private final PointsRepository points;
-  private final Map<String, AtomicLong> versions = new ConcurrentHashMap<>();
 
-  public BookingController(BookingEventProducer producer, FakePmsClient pms, PointsRepository points) {
+  private final BookingService bookingService;
+
+  public BookingController(BookingEventProducer producer, FakePmsClient pms, PointsRepository points,
+                           BookingService bookingService) {
     this.producer = producer;
     this.pms = pms;
     this.points = points;
+    this.bookingService = bookingService;
   }
 
   /** POST /bookings/B1/CONFIRMED?guestId=G1   (types: CONFIRMED, MODIFIED, CANCELLED, or BOGUS to test the DLT) */
   @PostMapping("/bookings/{bookingId}/{type}")
   public Map<String, Object> send(@PathVariable String bookingId, @PathVariable String type,
                                   @RequestParam(defaultValue = "G1") String guestId) {
-    long version = versions.computeIfAbsent(bookingId, k -> new AtomicLong()).incrementAndGet();
-    var event = new BookingEvent(UUID.randomUUID().toString(), bookingId, guestId,
-        type.toUpperCase(), version, 100, Instant.now());
-    var md = producer.publish(event).join().getRecordMetadata();
-    return Map.of("eventId", event.eventId(), "key", bookingId, "version", version,
-        "partition", md.partition(), "offset", md.offset());
+
+
+
+      BookingEvent event = bookingService.record(bookingId, type, guestId);
+      return Map.of("eventId", event.eventId(), "bookingId", bookingId,
+              "version", event.version(), "status", "PENDING");   // Kafka is the relay's job now
+
   }
 
   /** POST /bookings/resend-last  →  sends the same event (same eventId) again: a duplicate */

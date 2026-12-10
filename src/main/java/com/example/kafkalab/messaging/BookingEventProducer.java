@@ -1,4 +1,6 @@
-package com.example.kafkalab;
+package com.example.kafkalab.messaging;
+
+import com.example.kafkalab.config.KafkaTopicConfig;
 
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicReference;

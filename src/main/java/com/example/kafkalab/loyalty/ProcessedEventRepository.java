@@ -1,4 +1,4 @@
-package com.example.kafkalab;
+package com.example.kafkalab.loyalty;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 

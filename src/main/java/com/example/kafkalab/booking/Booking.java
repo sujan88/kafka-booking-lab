@@ -1,0 +1,57 @@
+package com.example.kafkalab.booking;
+
+import jakarta.persistence.*;
+
+@Entity
+public class Booking {
+
+    @Id
+    private String bookingId;
+    private String guestId;
+    private String type;
+    private long version;
+
+    public Booking(String bookingId, String guestId) {
+        this.bookingId = bookingId;
+        this.guestId = guestId;
+        this.version = 0;
+    }
+
+    public Booking() {
+
+    }
+
+    public String getBookingId() {
+        return bookingId;
+    }
+
+    public void setBookingId(String bookingId) {
+        this.bookingId = bookingId;
+    }
+
+    public String getGuestId() {
+        return guestId;
+    }
+
+    public void setGuestId(String guestId) {
+        this.guestId = guestId;
+    }
+
+    public String getType() {
+        return type;
+    }
+
+    public void setType(String type) {
+        this.type = type;
+    }
+
+    public long getVersion() {
+        return version;
+    }
+
+    public void setVersion(long version) {
+        this.version = version;
+    }
+
+
+}

@@ -1,4 +1,6 @@
-package com.example.kafkalab;
+package com.example.kafkalab.pms;
+
+import com.example.kafkalab.messaging.BookingEvent;
 
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;

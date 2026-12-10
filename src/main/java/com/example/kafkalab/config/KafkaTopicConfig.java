@@ -1,4 +1,4 @@
-package com.example.kafkalab;
+package com.example.kafkalab.config;
 
 import org.apache.kafka.clients.admin.NewTopic;
 import org.springframework.context.annotation.Bean;

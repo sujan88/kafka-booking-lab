@@ -1,5 +1,10 @@
 package com.example.kafkalab;
 
+import com.example.kafkalab.loyalty.PointsRepository;
+import com.example.kafkalab.messaging.BookingEvent;
+import com.example.kafkalab.messaging.BookingEventProducer;
+import com.example.kafkalab.pms.PmsSyncConsumer;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
