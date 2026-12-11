@@ -37,7 +37,7 @@ public class OutboxRelay {
             try {
                 BookingEvent event = mapper.readValue(row.getPayload(), BookingEvent.class);
 
-                var md = producer.publish(event).get(5, TimeUnit.SECONDS).getRecordMetadata();
+                var md = producer.publish(event).get(30, TimeUnit.SECONDS).getRecordMetadata();
                 row.markSent();
 
                 log.info("RELAY  sent outbox #{} {} → p{} @{}", row.getId(), row.getMessageKey(), md.partition(), md.offset());

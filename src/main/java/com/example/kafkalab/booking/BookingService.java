@@ -18,6 +18,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicLong;
@@ -38,14 +39,26 @@ public class BookingService {
     @Transactional
     public BookingEvent record(String bookingId, String type, String guestId) {
 
+        String t = type.toUpperCase();
+        if (!Set.of("CONFIRMED", "MODIFIED", "CANCELLED", "BOGUS").contains(t)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown type: " + type);
+        }
+
+
         Booking booking =  bookings.findById(bookingId)
                 .orElseGet( () -> new Booking(bookingId, guestId));
         booking.setVersion(booking.getVersion()+1);
-        booking.setType(type);
+        booking.setType(t);
         bookings.save(booking);        // business row
 
+        if (!booking.getGuestId().equals(guestId)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Booking not found");
+        }
+
         BookingEvent event = new BookingEvent(UUID.randomUUID().toString(), bookingId, guestId,
-                type, booking.getVersion(), 100, Instant.now());
+                t, booking.getVersion(), 100, Instant.now());
+
+
 
         outbox.save(new OutboxEvent("booking-events", bookingId, toJson(event)));       // event row, SAME tx
         return event;

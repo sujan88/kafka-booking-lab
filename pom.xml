@@ -19,6 +19,8 @@
 
   <properties>
     <java.version>17</java.version>
+    <!-- Boot 3.4.1 brings Testcontainers 1.20.4, which Docker Engine 29 (Docker Desktop) rejects: needs >= 1.21.4 -->
+    <testcontainers.version>1.21.4</testcontainers.version>
   </properties>
 
   <dependencies>

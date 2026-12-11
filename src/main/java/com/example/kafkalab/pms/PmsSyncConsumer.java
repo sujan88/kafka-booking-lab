@@ -37,6 +37,9 @@ public class PmsSyncConsumer {
   private final Map<String, TreeMap<Long, BookingEvent>> parked = new ConcurrentHashMap<>();
   private final KafkaTemplate<String, BookingEvent> kafka;   // ← the producer
 
+  private final Map<String, Object> locks = new ConcurrentHashMap<>();
+
+
   public PmsSyncConsumer(FakePmsClient pms, KafkaTemplate<String, BookingEvent> kafka) {
     this.pms = pms;
     this.kafka = kafka;
@@ -56,7 +59,11 @@ public class PmsSyncConsumer {
                       @Header(KafkaHeaders.OFFSET) long offset) {
     log.info("PMS-SYNC got {} {} v{} from {} p{} @{}",
         e.bookingId(), e.type(), e.version(), topic, partition, offset);
-      applyInOrder(e);
+
+      // in the listener method, around the existing call:
+      synchronized (locks.computeIfAbsent(e.bookingId(), k -> new Object())) {
+          applyInOrder(e);
+      }
   }
 
 
