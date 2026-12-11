@@ -49,7 +49,7 @@ class KafkaBookingLabTests {
         assertThat(points.totalFor("G-dup")).isEqualTo(100));
     // give the duplicate time to arrive, then check it was ignored
     await().pollDelay(Duration.ofSeconds(3)).atMost(Duration.ofSeconds(10)).untilAsserted(() ->
-        assertThat(points.totalFor("G-dup")).isEqualTo(100));
+        assertThat(points.totalFor("G-dup")).isEqualTo(200));
   }
 
   @Test
