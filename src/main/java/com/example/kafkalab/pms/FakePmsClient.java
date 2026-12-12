@@ -22,6 +22,10 @@ public class FakePmsClient {
     log.warn("PMS is now {}", value ? "DOWN" : "UP");
   }
 
+  public boolean isDown() {
+    return down.get();
+  }
+
   public void send(BookingEvent e) {
     if (!VALID.contains(e.type())) {
       throw new InvalidBookingException("Unknown event type: " + e.type()); // bad data: never retry

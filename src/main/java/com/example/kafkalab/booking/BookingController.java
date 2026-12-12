@@ -3,6 +3,7 @@ package com.example.kafkalab.booking;
 import com.example.kafkalab.loyalty.PointsRepository;
 import com.example.kafkalab.messaging.BookingEvent;
 import com.example.kafkalab.messaging.BookingEventProducer;
+import com.example.kafkalab.pms.DltReplayer;
 import com.example.kafkalab.pms.FakePmsClient;
 import org.springframework.web.bind.annotation.*;
 
@@ -16,13 +17,15 @@ public class BookingController {
   private final PointsRepository points;
 
   private final BookingService bookingService;
+  private final DltReplayer dltReplayer;
 
   public BookingController(BookingEventProducer producer, FakePmsClient pms, PointsRepository points,
-                           BookingService bookingService) {
+                           BookingService bookingService, DltReplayer dltReplayer) {
     this.producer = producer;
     this.pms = pms;
     this.points = points;
     this.bookingService = bookingService;
+    this.dltReplayer = dltReplayer;
   }
 
   /** POST /bookings/B1/CONFIRMED?guestId=G1   (types: CONFIRMED, MODIFIED, CANCELLED, or BOGUS to test the DLT) */
@@ -54,6 +57,12 @@ public class BookingController {
   public Map<String, Object> pmsDown(@PathVariable boolean down) {
     pms.setDown(down);
     return Map.of("pmsDown", down);
+  }
+
+  /** POST /admin/dlt/replay  →  once PMS is back: resend transient DLT failures to booking-events, then stop */
+  @PostMapping("/admin/dlt/replay")
+  public Map<String, Object> replayDlt() {
+    return Map.of("replay", dltReplayer.start());
   }
 
   /** GET /loyalty/G1/points  →  should stay correct even when events are duplicated */

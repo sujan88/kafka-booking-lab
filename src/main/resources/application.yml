@@ -28,6 +28,7 @@ spring:
 
     listener:
       ack-mode: record                # commit the offset after each record is processed
+      idle-event-interval: 5s         # publish ListenerContainerIdleEvent after 5s with no records (DltReplayer stops on it)
 
   datasource:
     url: jdbc:h2:mem:lab;DB_CLOSE_DELAY=-1
@@ -41,6 +42,12 @@ spring:
 
 server:
   port: 8080
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,metrics,prometheus   # http://localhost:8080/actuator/...
 
 logging:
   level:

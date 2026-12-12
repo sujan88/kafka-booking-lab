@@ -7,6 +7,8 @@ import java.util.Map;
 import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.kafka.annotation.DltHandler;
@@ -38,11 +40,15 @@ public class PmsSyncConsumer {
   private final KafkaTemplate<String, BookingEvent> kafka;   // ← the producer
 
   private final Map<String, Object> locks = new ConcurrentHashMap<>();
+  private final Counter dltCounter;                          // metric: booking.dlt{group=pms-sync}
 
-
-  public PmsSyncConsumer(FakePmsClient pms, KafkaTemplate<String, BookingEvent> kafka) {
+  public PmsSyncConsumer(FakePmsClient pms, KafkaTemplate<String, BookingEvent> kafka, MeterRegistry registry) {
     this.pms = pms;
     this.kafka = kafka;
+    this.dltCounter = Counter.builder("booking.dlt")
+        .description("Events that failed all retries and landed in the DLT")
+        .tag("group", "pms-sync")
+        .register(registry);
   }
 
   @RetryableTopic(
@@ -60,7 +66,7 @@ public class PmsSyncConsumer {
     log.info("PMS-SYNC got {} {} v{} from {} p{} @{}",
         e.bookingId(), e.type(), e.version(), topic, partition, offset);
 
-      // in the listener method, around the existing call:
+      // one booking at a time (main + retry-topic threads); different bookings run in parallel
       synchronized (locks.computeIfAbsent(e.bookingId(), k -> new Object())) {
           applyInOrder(e);
       }
@@ -113,10 +119,11 @@ public class PmsSyncConsumer {
 
 
   @DltHandler
-  public void onDeadLetter(BookingEvent e, @Header(name = KafkaHeaders.DLT_EXCEPTION_MESSAGE, required = false) String error) {
+  public void onDeadLetter(BookingEvent e, @Header(name = KafkaHeaders.EXCEPTION_MESSAGE, required = false) String error) {
     deadLetters.incrementAndGet();
+    dltCounter.increment();                                  // alert on this: anything > 0 needs a human
     log.error("DLT    {} {} v{} parked: {}", e.bookingId(), e.type(), e.version(), error);
-    // real system: save to a table, alert, and offer a "replay" button
+    // replay transient failures later with POST /admin/dlt/replay (see DltReplayer)
   }
 
   public int deadLetterCount() {

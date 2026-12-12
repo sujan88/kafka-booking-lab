@@ -10,4 +10,6 @@ public interface OutboxRepository extends JpaRepository<OutboxEvent, Long> {
     List<OutboxEvent> findTop100ByStatusOrderByIdAsc(OutboxStatus status);
 
     Optional<OutboxEvent> findTopByMessageKeyOrderByIdDesc(String key);
+
+    long countByStatus(OutboxStatus status);          // for the outbox.pending / outbox.failed gauges
 }

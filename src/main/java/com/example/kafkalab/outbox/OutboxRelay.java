@@ -5,9 +5,10 @@ import com.example.kafkalab.messaging.BookingEventProducer;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.micrometer.core.instrument.Gauge;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,10 +25,19 @@ public class OutboxRelay {
     private final BookingEventProducer producer;
 
     public OutboxRelay(OutboxRepository outbox,  ObjectMapper mapper,
-                       BookingEventProducer producer) {
+                       BookingEventProducer producer, MeterRegistry registry) {
         this.outbox = outbox;
         this.mapper = mapper;
         this.producer = producer;
+
+        // Backlog: rows waiting to reach Kafka. Should hover near 0; a climbing value = relay or Kafka stuck.
+        Gauge.builder("outbox.pending", outbox, r -> r.countByStatus(OutboxStatus.PENDING))
+             .description("Outbox rows not yet sent to Kafka")
+             .register(registry);
+        // Rows set aside because their JSON can't be read: needs a human.
+        Gauge.builder("outbox.failed", outbox, r -> r.countByStatus(OutboxStatus.FAILED))
+             .description("Outbox rows that could not be sent (bad payload)")
+             .register(registry);
     }
 
     @Scheduled(fixedDelay = 500)

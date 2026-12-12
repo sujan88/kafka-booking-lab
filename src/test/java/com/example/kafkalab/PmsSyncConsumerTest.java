@@ -3,6 +3,7 @@ package com.example.kafkalab;
 import com.example.kafkalab.messaging.BookingEvent;
 import com.example.kafkalab.pms.FakePmsClient;
 import com.example.kafkalab.pms.PmsSyncConsumer;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
 import org.springframework.kafka.core.KafkaTemplate;
@@ -17,7 +18,7 @@ public class PmsSyncConsumerTest {
 
     FakePmsClient pms = mock(FakePmsClient.class);
     KafkaTemplate<String, BookingEvent> kafka = mock(KafkaTemplate.class);
-    PmsSyncConsumer consumer = new PmsSyncConsumer(pms, kafka);
+    PmsSyncConsumer consumer = new PmsSyncConsumer(pms, kafka, new SimpleMeterRegistry());
 
 
     @Test
