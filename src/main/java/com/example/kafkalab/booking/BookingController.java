@@ -36,8 +36,12 @@ public class BookingController {
 
 
       BookingEvent event = bookingService.record(bookingId, type, guestId);
-      return Map.of("eventId", event.eventId(), "bookingId", bookingId,
-              "version", event.version(), "status", "PENDING");   // Kafka is the relay's job now
+      return Map.of(
+              "eventId", event.eventId(),
+              "bookingId", bookingId,
+              "version", event.version(),
+              "status", "PENDING",
+              "Points",event.points());   // Kafka is the relay's job now
 
   }
     @GetMapping("/guests/{guestId}/bookings/{bookingId}")
