@@ -16,10 +16,9 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
-import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
+import java.time.YearMonth;
+import java.time.ZoneOffset;
+import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -29,11 +28,14 @@ public class BookingService {
     private final BookingRepository bookings;
     private final OutboxRepository outbox;
     private final ObjectMapper mapper;
+    private final BookingLocator locator;
 
-    public BookingService(BookingRepository bookings,OutboxRepository outbox,ObjectMapper mapper) {
+    public BookingService(BookingRepository bookings, OutboxRepository outbox, ObjectMapper mapper,
+                          BookingLocator locator) {
         this.bookings = bookings;
         this.outbox = outbox;
         this.mapper = mapper;
+        this.locator = locator;
     }
 
     @Transactional
@@ -45,11 +47,12 @@ public class BookingService {
         }
 
 
-        Booking booking =  bookings.findById(bookingId)
+        Booking booking =  locator.find(bookingId)
                 .orElseGet( () -> new Booking(bookingId, guestId));
         booking.setVersion(booking.getVersion()+1);
         booking.setType(t);
-        bookings.save(booking);        // business row
+        // Flush now: a concurrent duplicate create fails here (translated to 409), not at commit.
+        bookings.saveAndFlush(booking);        // business row
 
         if (!booking.getGuestId().equals(guestId)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Booking not found");
@@ -66,13 +69,27 @@ public class BookingService {
 
     @Transactional(readOnly = true)
     public BookingInfo retriveStatus(String bookingId, String guestId) {
-        Booking b = bookings.findByBookingIdAndGuestId(bookingId, guestId)
+        Booking b = locator.find(bookingId)
+                .filter(found -> found.getGuestId().equals(guestId))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Booking not found"));
 
         OutboxStatus eventStatus =  outbox.findTopByMessageKeyOrderByIdDesc(bookingId)
                 .map(OutboxEvent::getStatus)
                 .orElse(null);
-        return new BookingInfo(b.getBookingId(),b.getGuestId(),b.getType(),eventStatus,b.getVersion());
+        return new BookingInfo(b.getBookingId(),b.getGuestId(),b.getType(),eventStatus,b.getVersion(),b.getCreatedAt());
+    }
+
+    /** Half-open UTC month range allows PostgreSQL to prune other months. */
+    @Transactional(readOnly = true)
+    public List<BookingSummary> bookingsForMonth(String guestId, YearMonth month) {
+
+        Instant start = month.atDay(1).atStartOfDay(ZoneOffset.UTC).toInstant();
+        Instant end = month.plusMonths(1).atDay(1).atStartOfDay(java.time.ZoneOffset.UTC).toInstant();
+
+        return bookings.findByGuestIdAndCreatedAtGreaterThanEqualAndCreatedAtLessThanOrderByCreatedAtAsc(
+                guestId, start, end).stream()
+                .map(b -> new BookingSummary(b.getBookingId(), b.getGuestId(), b.getType(),
+                        b.getVersion(), b.getCreatedAt())).toList();
     }
 
     private String toJson(BookingEvent event) {

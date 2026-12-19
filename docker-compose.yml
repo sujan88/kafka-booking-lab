@@ -1,6 +1,42 @@
 # One Kafka broker (KRaft mode, no ZooKeeper) + Kafka UI to SEE topics, partitions, offsets and consumer lag.
 # Start:  docker compose up -d      Stop: docker compose down
 services:
+  mysql:
+    image: mysql:8.4
+    profiles: [mysql]
+    command: ["--default-time-zone=+00:00", "--log-bin-trust-function-creators=1"]
+    ports:
+      - "127.0.0.1:3307:3306"
+    environment:
+      MYSQL_DATABASE: booking_lab
+      MYSQL_USER: lab
+      MYSQL_PASSWORD: lab # Local learning only.
+      MYSQL_ROOT_PASSWORD: rootlab
+    volumes:
+      - booking-mysql:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  postgres:
+    image: postgres:17
+    profiles: [postgres]
+    ports:
+      - "127.0.0.1:5433:5432"
+    environment:
+      POSTGRES_DB: booking_lab
+      POSTGRES_USER: lab
+      POSTGRES_PASSWORD: lab # Local learning only.
+    volumes:
+      - booking-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lab -d booking_lab"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
   kafka:
     image: apache/kafka:3.8.0
     container_name: kafka
@@ -31,3 +67,7 @@ services:
       KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:29092
     depends_on:
       - kafka
+
+volumes:
+  booking-mysql:
+  booking-postgres:

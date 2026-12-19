@@ -1,0 +1,25 @@
+# Opt-in learning database. H2 remains the default profile.
+spring:
+  datasource:
+    url: ${BOOKING_DB_URL:jdbc:postgresql://localhost:5433/booking_lab}
+    username: ${BOOKING_DB_USER:lab}
+    password: ${BOOKING_DB_PASSWORD:lab}
+  h2:
+    console:
+      enabled: false
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:db/partitioned-booking.sql
+      separator: "@@"
+  jpa:
+    hibernate:
+      ddl-auto: update # Lab only: SQL owns booking; Hibernate creates the other entities.
+    properties:
+      hibernate.jdbc.time_zone: UTC
+
+booking:
+  partitions:
+    enabled: true
+    months-ahead: 3
+    cron: "0 0 2 * * *" # Daily at 02:00 UTC; catches month changes and missed runs.

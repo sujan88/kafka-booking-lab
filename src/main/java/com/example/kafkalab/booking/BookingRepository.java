@@ -1,11 +1,16 @@
 package com.example.kafkalab.booking;
 
-import com.example.kafkalab.messaging.BookingEvent;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.Optional;
+import java.util.List;
+import java.time.Instant;
 
-public interface BookingRepository extends JpaRepository<Booking, String> {
+public interface BookingRepository extends JpaRepository<Booking, BookingKey> {
 
-    Optional<Booking> findByBookingIdAndGuestId(String bookingId, String guestId);
+    Optional<Booking> findByBookingId(String bookingId);
+
+    List<Booking> findByGuestIdAndCreatedAtGreaterThanEqualAndCreatedAtLessThanOrderByCreatedAtAsc(
+            String guestId, Instant start, Instant end);
+
 }

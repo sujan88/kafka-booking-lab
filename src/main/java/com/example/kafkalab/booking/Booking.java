@@ -1,12 +1,18 @@
 package com.example.kafkalab.booking;
 
 import jakarta.persistence.*;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 
 @Entity
+@IdClass(BookingKey.class)
 public class Booking {
 
     @Id
     private String bookingId;
+    @Id
+    @Column(nullable = false, updatable = false)
+    private Instant createdAt;
     private String guestId;
     private String type;
     private long version;
@@ -15,11 +21,14 @@ public class Booking {
         this.bookingId = bookingId;
         this.guestId = guestId;
         this.version = 0;
+        this.createdAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
     }
 
     public Booking() {
 
     }
+
+    public Instant getCreatedAt() { return createdAt; }
 
     public String getBookingId() {
         return bookingId;

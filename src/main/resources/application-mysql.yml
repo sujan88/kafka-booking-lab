@@ -1,0 +1,25 @@
+# Local learning profile; start Docker with --profile mysql.
+spring:
+  datasource:
+    url: ${MYSQL_BOOKING_DB_URL:jdbc:mysql://localhost:3307/booking_lab?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true&preserveInstants=true&allowPublicKeyRetrieval=true&useSSL=false}
+    username: ${MYSQL_BOOKING_DB_USER:lab}
+    password: ${MYSQL_BOOKING_DB_PASSWORD:lab}
+  h2:
+    console:
+      enabled: false # Never expose a JDBC browser on the app; use a MySQL client instead.
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:db/partitioned-booking-mysql.sql
+      separator: "@@"
+  jpa:
+    hibernate:
+      ddl-auto: update # Lab only: SQL owns booking; Hibernate creates other entities.
+    properties:
+      hibernate.jdbc.time_zone: UTC
+
+booking:
+  partitions:
+    enabled: true
+    months-ahead: 3
+    cron: "0 0 2 * * *" # Daily at 02:00 UTC; catches month changes and missed runs.

@@ -5,8 +5,12 @@ import com.example.kafkalab.messaging.BookingEvent;
 import com.example.kafkalab.messaging.BookingEventProducer;
 import com.example.kafkalab.pms.DltReplayer;
 import com.example.kafkalab.pms.FakePmsClient;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
+import java.time.YearMonth;
+import java.time.format.DateTimeParseException;
 import java.util.Map;
 
 @RestController
@@ -47,6 +51,23 @@ public class BookingController {
     @GetMapping("/guests/{guestId}/bookings/{bookingId}")
   public BookingInfo retrieveStatus(@PathVariable String bookingId,@PathVariable String guestId) {
      return bookingService.retriveStatus(bookingId, guestId);
+  }
+
+  /** GET /guests/G1/bookings?month=2026-12 */
+  @GetMapping("/guests/{guestId}/bookings")
+  public java.util.List<BookingSummary> bookingsForMonth(
+          @PathVariable String guestId,
+          @RequestParam String month) {
+
+    try {
+        YearMonth monthValue = YearMonth.parse(month);
+
+        return bookingService.bookingsForMonth(guestId, monthValue);
+
+    } catch (DateTimeParseException e) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "month must be YYYY-MM");
+    }
+
   }
 
   /** POST /bookings/resend-last  →  sends the same event (same eventId) again: a duplicate */

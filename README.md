@@ -212,3 +212,148 @@ Do this only after the local lab works. Things to know first:
 For interviews, the local lab already lets you say truthfully: "I built and tested a booking-events
 pipeline with Spring Kafka: keys for ordering, non-blocking retries with a DLT, an idempotent consumer,
 and Testcontainers tests."
+
+## Next lesson: monthly booking table partitions
+
+Use the optional PostgreSQL profile to store bookings by their UTC creation month, while keeping the existing Kafka flow. See [the hands-on partitioning lesson](docs/monthly-booking-partitions.md) for startup commands, a diagram, two-month fixtures, `tableoid`, pruning with `EXPLAIN`, maintenance, and tests. Sharding is not part of this lesson.
+
+### MySQL alternative: run in IntelliJ IDEA
+
+The `mysql` profile uses MySQL 8.4 and stores bookings in monthly partitions based on their immutable UTC `createdAt`. MySQL, PostgreSQL and H2 have separate data. Select one database profile at a time; switching profiles does not migrate bookings.
+
+#### 1. Start the services
+
+Start Docker Desktop, then run from the project directory in IntelliJ's Terminal:
+
+```bash
+docker compose --profile mysql up -d
+```
+
+This starts MySQL on `localhost:3307`, Kafka on `localhost:9092`, and Kafka UI on `http://localhost:8085`. MySQL data persists in its own `booking-mysql` volume.
+
+#### 2. Configure IntelliJ
+
+Reload the Maven project to download the MySQL JDBC driver. Open **Run → Edit Configurations** and select `KafkaBookingLabApplication`:
+
+| Setting | Value |
+|---|---|
+| Main class | `com.example.kafkalab.KafkaBookingLabApplication` |
+| JRE | Java 17 |
+| Program arguments | `--spring.profiles.active=mysql` |
+
+If Program arguments is hidden, enable it under **Modify options**. Replace any existing `postgres` profile argument. Stop the previously running application to free port 8080, then click **Run**. Confirm that the startup log shows the `mysql` profile.
+
+Alternatively, run from the terminal:
+
+```bash
+mvn spring-boot:run -Dspring-boot.run.profiles=mysql
+```
+
+#### 3. Open the browser console
+
+Open [H2 Console](http://localhost:8080/h2-console). The MySQL profile enables this JDBC interface; it connects to MySQL using these settings:
+
+| Field | Value |
+|---|---|
+| Driver Class | `com.mysql.cj.jdbc.Driver` |
+| JDBC URL | `jdbc:mysql://localhost:3307/booking_lab?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true&preserveInstants=true&allowPublicKeyRetrieval=true&useSSL=false` |
+| User Name | `lab` |
+| Password | `lab` |
+
+Click **Connect**. These credentials and TLS settings are for the local learning database. IntelliJ's Database tool can also connect using host `localhost`, port `3307`, database `booking_lab`, and the same credentials.
+
+#### 4. Create and query bookings
+
+```bash
+curl -X POST 'http://localhost:8080/bookings/MYSQL-1/CONFIRMED?guestId=G1'
+curl 'http://localhost:8080/guests/G1/bookings/MYSQL-1'
+```
+
+Use the UTC creation month returned by the API, for example:
+
+```bash
+curl 'http://localhost:8080/guests/G1/bookings?month=2026-12'
+```
+
+In the browser console, run:
+
+```sql
+-- All bookings across partitions
+SELECT * FROM booking;
+
+-- List available partitions and their exclusive upper boundaries
+SELECT PARTITION_NAME, PARTITION_DESCRIPTION
+FROM information_schema.PARTITIONS
+WHERE TABLE_SCHEMA = DATABASE()
+  AND TABLE_NAME = 'booking'
+ORDER BY PARTITION_ORDINAL_POSITION;
+
+-- Only December 2026 bookings, if p202612 exists in the list above
+SELECT * FROM booking PARTITION (p202612);
+
+-- Normal date-filtered query: inspect the partitions column in EXPLAIN
+EXPLAIN SELECT * FROM booking
+WHERE created_at >= '2026-12-01 00:00:00'
+  AND created_at <  '2027-01-01 00:00:00';
+```
+
+MySQL partitions are named `pYYYYMM` inside `booking`; they are not standalone tables. Each row is stored once. The application inserts into `booking`, and MySQL selects the partition from `created_at`. Modifying a booking preserves its creation month.
+
+#### 5. Automatic partition maintenance (Spring + stored procedure)
+
+With the `mysql` profile, `MySqlPartitionMaintenance` runs after application startup and **daily at 02:00 UTC**. It calls:
+
+```sql
+CALL maintain_booking_partitions(3);
+```
+
+This ensures the current month **and the next three calendar months** exist. For example, in December 2026, monthly coverage extends through March 2027 (upper boundary April 1). SQL initialization also ensures this default horizon before the application starts serving requests.
+
+```mermaid
+flowchart TD
+  S[Application ready or daily 02:00 UTC] --> J[MySqlPartitionMaintenance]
+  J --> P[CALL maintain_booking_partitions 3]
+  P --> L[Acquire MySQL named lock for this database]
+  L --> E[ensure_booking_month adds missing months]
+  E --> R[Release lock and log success]
+```
+
+The wrapper procedure coordinates application instances connected to the same MySQL server using `GET_LOCK`. It releases its session lock on success or SQL errors. If another instance holds the lock, that call fails immediately and is logged; the scheduled job retries the next day. Calls are idempotent: existing partitions and rows are retained. MySQL DDL implicitly commits, so the job runs outside booking transactions.
+
+Configuration in `application-mysql.yml`:
+
+```yaml
+booking:
+  partitions:
+    enabled: true
+    months-ahead: 3
+    cron: "0 0 2 * * *"
+```
+
+`months-ahead` accepts 0–12. The cron uses Spring's six fields (seconds first), always in UTC. To observe frequent runs locally, set `cron: "0 * * * * *"` (every minute), then restart. Look for `MySQL booking partitions ensured` or a maintenance failure in the application log. Disabling `enabled` stops the Spring job; schema initialization still creates the default three-month horizon.
+
+Manual maintenance uses the same coordinated procedure:
+
+```sql
+CALL maintain_booking_partitions(3);
+```
+
+`ensure_booking_month('2027-06-01')` remains the lower-level procedure for an explicit target month. It is not independently locked: use it only when other maintenance is stopped. Existing historical rows remain in `p_history`; maintenance does not split or delete historical partitions. No future catch-all exists, so prolonged maintenance failure can eventually make booking inserts fail. Monitor the failure logs.
+
+The new wrapper procedure installs on existing lab volumes on restart. `IF NOT EXISTS` does not replace edited routines; later procedure changes need an explicit migration. The profile does not migrate data from H2/PostgreSQL or convert an existing unpartitioned MySQL table. Do not delete the Docker volume unless you intend to erase the lab data.
+
+#### 6. Run tests
+
+With Docker running and Java 17 selected:
+
+```bash
+mvn test
+```
+
+The suite includes real MySQL and PostgreSQL partition tests, Kafka integration tests, and consumer unit tests. If Maven selects Java 25 on this Mac, explicitly select the installed Java 17 test runtime:
+
+```bash
+mvn -Djvm=/Library/Java/JavaVirtualMachines/temurin-17.jdk/Contents/Home/bin/java test
+```
+
+See [the detailed MySQL partitioning lesson](docs/mysql-monthly-booking-partitions.md) for implementation details, limitations and maintenance examples.

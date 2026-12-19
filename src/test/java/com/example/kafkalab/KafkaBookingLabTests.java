@@ -129,4 +129,17 @@ class KafkaBookingLabTests {
                     .param("guestId", "G-type"))
         .andExpect(status().isBadRequest());
   }
+  @Test
+  void monthlyEndpointIncludesCreationTimeAndRejectsInvalidMonth() throws Exception {
+    mvc.perform(post("/bookings/B-month/CONFIRMED").param("guestId", "G-month"))
+        .andExpect(status().isOk());
+    String month = java.time.YearMonth.now(java.time.ZoneOffset.UTC).toString();
+    mvc.perform(get("/guests/G-month/bookings").param("month", month))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].bookingId").value("B-month"))
+        .andExpect(jsonPath("$[0].createdAt").exists());
+    mvc.perform(get("/guests/G-month/bookings").param("month", "2026-13"))
+        .andExpect(status().isBadRequest());
+  }
+
 }
