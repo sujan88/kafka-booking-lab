@@ -45,7 +45,8 @@ public class BookingController {
               "bookingId", bookingId,
               "version", event.version(),
               "status", "PENDING",
-              "Points",event.points());   // Kafka is the relay's job now
+              "Points",event.points(),
+              "buildLabel", "lab4-v6");  // Kafka is the relay's job now
 
   }
     @GetMapping("/guests/{guestId}/bookings/{bookingId}")

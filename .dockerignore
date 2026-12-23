@@ -1,0 +1,16 @@
+# Local Maven output: Docker builds its own JAR
+target/
+
+# Git history
+.git/
+
+# IntelliJ configuration
+.idea/
+*.iml
+
+# macOS metadata
+.DS_Store
+
+# Local environment files
+.env
+.env.*
